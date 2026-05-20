@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>专注锁屏</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans SC",sans-serif;
+  background:#0d1117;color:#e6edf3;min-height:100vh;overflow-x:hidden
+}
+.container{max-width:460px;margin:0 auto;padding:24px 20px 40px;min-height:100vh;display:flex;flex-direction:column}
+
+.header{text-align:center;padding:20px 0 16px}
+.header h1{font-size:28px;font-weight:800;background:linear-gradient(135deg,#3fb950,#58a6ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:1px}
+.header .sub{color:#8b949e;font-size:13px;margin-top:4px}
+
+/* 今日统计 */
+.stats{display:flex;gap:10px;margin-bottom:20px}
+.stat-box{flex:1;background:#161b22;border:1px solid #30363d;border-radius:12px;padding:14px;text-align:center}
+.stat-box .num{font-size:24px;font-weight:700;color:#58a6ff}
+.stat-box .lbl{font-size:11px;color:#8b949e;margin-top:2px}
+.stat-box.green .num{color:#3fb950}
+.stat-box.orange .num{color:#d29922}
+
+/* 时间选择 */
+.time-picker{background:#161b22;border:1px solid #30363d;border-radius:14px;padding:20px;margin-bottom:16px;flex:1}
+.time-picker .tp-hd{font-size:15px;font-weight:600;margin-bottom:14px;color:#e6edf3;display:flex;align-items:center;gap:8px}
+.time-picker .tp-hd .ico{font-size:20px}
+.tp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.tp-btn{
+  padding:14px 8px;border:1px solid #30363d;border-radius:10px;
+  background:transparent;color:#8b949e;font-size:14px;font-weight:600;cursor:pointer;transition:all .2s;text-align:center
+}
+.tp-btn:hover{border-color:#484f58;color:#e6edf3}
+.tp-btn.on{border-color:#58a6ff;background:rgba(88,166,255,.12);color:#58a6ff}
+.tp-btn .u{font-size:11px;font-weight:400;color:#484f58;display:block;margin-top:2px}
+
+/* 自定义时间 */
+.custom-row{display:flex;gap:8px;align-items:center;margin-bottom:16px}
+.custom-row input{
+  flex:1;padding:10px 12px;border:1px solid #30363d;border-radius:8px;
+  background:#0d1117;color:#e6edf3;font-size:16px;font-weight:700;text-align:center;outline:none;transition:border .2s
+}
+.custom-row input:focus{border-color:#58a6ff}
+.custom-row span{color:#8b949e;font-size:13px}
+
+.goal-input{width:100%;padding:10px 12px;border:1px solid #30363d;border-radius:8px;background:#0d1117;color:#e6edf3;font-size:14px;outline:none;transition:border .2s;margin-bottom:16px}
+.goal-input:focus{border-color:#58a6ff}
+.goal-input::placeholder{color:#484f58}
+
+.start-btn{
+  width:100%;padding:18px;border:none;border-radius:12px;
+  font-size:18px;font-weight:700;cursor:pointer;transition:all .3s;
+  background:linear-gradient(135deg,#238636,#2ea043);color:#fff;
+  box-shadow:0 8px 24px rgba(46,160,67,.25);letter-spacing:2px
+}
+.start-btn:hover{filter:brightness(1.1);transform:translateY(-2px)}
+.start-btn:active{transform:scale(.98)}
+
+/* 历史记录 */
+.history{margin-top:20px;padding-top:16px;border-top:1px solid #21262d}
+.history-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.history-hd span{color:#8b949e;font-size:12px;font-weight:600}
+.history-hd button{padding:3px 10px;border:1px solid #30363d;border-radius:5px;background:transparent;color:#484f58;font-size:11px;cursor:pointer}
+.history-hd button:hover{border-color:#484f58;color:#8b949e}
+.history-empty{text-align:center;padding:20px 0;color:#484f58;font-size:12px;line-height:1.6}
+.hi-item{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#161b22;border:1px solid #21262d;border-radius:8px;margin-bottom:4px}
+.hi-item .hi-d{font-size:11px;color:#8b949e;min-width:70px}
+.hi-item .hi-t{font-size:12px;font-weight:600;color:#e6edf3;min-width:50px}
+.hi-item .hi-s{font-size:11px;color:#3fb950}
+.hi-item .hi-f{font-size:11px;color:#e94560}
+.hi-item .hi-del{width:18px;height:18px;border-radius:50%;border:none;background:transparent;color:#484f58;cursor:pointer;font-size:10px;margin-left:auto}
+.hi-item .hi-del:hover{background:rgba(233,69,96,.2);color:#e94560}
+
+/* ===== LOCK SCREEN ===== */
+.lock-screen{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:#0d1117;flex-direction:column;align-items:center;justify-content:center;padding:40px 30px;animation:lockIn .3s}
+.lock-screen.show{display:flex}
+.lock-screen .lock-icon{font-size:52px;margin-bottom:20px;animation:pulse 2s infinite}
+.lock-screen .lock-timer{font-size:64px;font-weight:800;color:#e6edf3;font-variant-numeric:tabular-nums;letter-spacing:4px;margin-bottom:8px}
+.lock-screen .lock-label{font-size:14px;color:#8b949e;margin-bottom:4px}
+.lock-screen .lock-goal{font-size:12px;color:#484f58;margin-bottom:20px;text-align:center;line-height:1.5;max-width:280px}
+.lock-screen .lock-progress{width:200px;height:3px;background:#21262d;border-radius:2px;margin-bottom:30px;overflow:hidden}
+.lock-screen .lock-progress .fill{height:100%;border-radius:2px;background:linear-gradient(90deg,#3fb950,#58a6ff);transition:width 1s}
+
+.lock-actions{display:flex;gap:12px;width:100%;max-width:320px}
+.lock-actions button{
+  flex:1;padding:14px;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;transition:all .2s
+}
+.lock-actions .emg-btn{background:rgba(210,153,34,.15);border:1px solid rgba(210,153,34,.3);color:#d29922}
+.lock-actions .emg-btn:hover{background:rgba(210,153,34,.25)}
+.lock-actions .giveup-btn{background:rgba(233,69,96,.1);border:1px solid rgba(233,69,96,.2);color:#e94560}
+.lock-actions .giveup-btn:hover{background:rgba(233,69,96,.2)}
+
+/* 放弃确认弹窗 */
+.giveup-modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;background:rgba(0,0,0,.85);align-items:center;justify-content:center;padding:30px}
+.giveup-modal.show{display:flex}
+.giveup-box{background:#161b22;border:1px solid #30363d;border-radius:16px;padding:24px;max-width:380px;width:100%}
+.giveup-box h2{font-size:18px;font-weight:700;margin-bottom:4px;text-align:center}
+.giveup-box .sub{color:#8b949e;font-size:13px;text-align:center;margin-bottom:16px}
+.giveup-box .reason-list{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.giveup-box .reason-btn{padding:12px 14px;border:1px solid #30363d;border-radius:8px;background:transparent;color:#e6edf3;font-size:13px;cursor:pointer;text-align:left;transition:all .2s}
+.giveup-box .reason-btn:hover{border-color:#58a6ff;background:rgba(88,166,255,.08)}
+.giveup-box .cancel-btn{width:100%;padding:12px;border:1px solid #30363d;border-radius:8px;background:#21262d;color:#8b949e;font-size:13px;font-weight:600;cursor:pointer;text-align:center}
+.giveup-box .cancel-btn:hover{background:#30363d;color:#e6edf3}
+.giveup-box .keep-going{display:block;width:100%;padding:14px;border:none;border-radius:10px;background:linear-gradient(135deg,#238636,#2ea043);color:#fff;font-size:16px;font-weight:700;cursor:pointer;margin-bottom:8px;text-align:center}
+.giveup-box .keep-going:hover{filter:brightness(1.1)}
+
+/* 紧急页面 */
+.emergency-page{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;background:#0d1117;flex-direction:column;padding:30px;overflow-y:auto}
+.emergency-page.show{display:flex}
+.emergency-page h2{font-size:20px;font-weight:700;margin-bottom:4px;text-align:center}
+.emergency-page .sub{color:#8b949e;font-size:13px;text-align:center;margin-bottom:20px}
+.emg-card{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:16px;margin-bottom:10px}
+.emg-card .emg-num{font-size:22px;font-weight:700;color:#e94560;margin-bottom:2px}
+.emg-card .emg-name{font-size:13px;color:#8b949e}
+.emg-back{margin-top:16px;padding:14px;border:1px solid #30363d;border-radius:10px;background:#21262d;color:#8b949e;font-size:14px;font-weight:600;cursor:pointer;text-align:center;transition:all .2s}
+.emg-back:hover{background:#30363d;color:#e6edf3}
+
+/* 完成庆祝 */
+.celebrate{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;background:linear-gradient(135deg,#0d1117,#161b22);flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center}
+.celebrate.show{display:flex}
+.celebrate .ce-icon{font-size:72px;margin-bottom:16px}
+.celebrate .ce-tt{font-size:28px;font-weight:800;color:#3fb950;margin-bottom:8px}
+.celebrate .ce-sub{font-size:14px;color:#8b949e;margin-bottom:24px;line-height:1.6}
+.celebrate .ce-btn{padding:16px 48px;border:none;border-radius:12px;background:linear-gradient(135deg,#238636,#2ea043);color:#fff;font-size:16px;font-weight:700;cursor:pointer;transition:all .2s}
+.celebrate .ce-btn:hover{filter:brightness(1.1)}
+
+@keyframes lockIn{from{opacity:0;transform:scale(1.05)}to{opacity:1;transform:scale(1)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+@keyframes warnPulse{0%,100%{opacity:.6}50%{opacity:1}}
+.lock-away{font-size:11px;color:#f0883e;margin-bottom:10px;min-height:16px;opacity:0;transition:opacity .4s}
+.lock-away.show{opacity:1}
+.away-warn{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:999999;background:rgba(210,50,50,.92);flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center;animation:lockIn .3s}
+.away-warn.show{display:flex}
+.away-warn .aw-icon{font-size:56px;margin-bottom:12px;animation:warnPulse 1s infinite}
+.away-warn .aw-tt{font-size:22px;font-weight:700;color:#fff;margin-bottom:6px}
+.away-warn .aw-sub{font-size:13px;color:rgba(255,255,255,.7);margin-bottom:20px;line-height:1.6}
+.away-warn .aw-btn{padding:14px 40px;border:none;border-radius:10px;background:#238636;color:#fff;font-size:16px;font-weight:700;cursor:pointer;letter-spacing:1px}
+
+@media(max-width:500px){
+  .container{padding:16px 14px 30px}
+  .header h1{font-size:24px}
+  .stats{gap:6px}
+  .stat-box{padding:10px}
+  .stat-box .num{font-size:20px}
+  .tp-grid{gap:6px}
+  .tp-btn{padding:12px 6px;font-size:13px}
+  .lock-screen .lock-timer{font-size:48px}
+  .lock-screen .lock-icon{font-size:40px}
+  .lock-actions{gap:8px}
+  .lock-actions button{padding:12px;font-size:13px}
+}
+@media(max-width:400px){
+  .container{padding:12px 10px 24px}
+  .header h1{font-size:20px}
+  .stat-box .num{font-size:18px}
+  .tp-btn{font-size:12px;padding:10px 4px}
+  .lock-screen{padding:24px 16px}
+  .lock-screen .lock-timer{font-size:40px}
+  .lock-actions button{font-size:12px;padding:10px}
+}
+</style>
+</head>
+<body>
+
+<div class="container" id="app">
+  <div class="header">
+    <h1>专注锁屏</h1>
+    <div class="sub">放下手机，专注当下</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-box"><div class="num" id="today-mins">0</div><div class="lbl">今日专注(分钟)</div></div>
+    <div class="stat-box green"><div class="num" id="today-done">0</div><div class="lbl">完成次数</div></div>
+    <div class="stat-box orange"><div class="num" id="today-giveup">0</div><div class="lbl">放弃次数</div></div>
+  </div>
+
+  <div class="time-picker">
+    <div class="tp-hd"><span class="ico">&#x23f1;&#xfe0f;</span> 选择专注时长</div>
+    <div class="tp-grid" id="time-grid">
+      <button class="tp-btn" onclick="pickTime(15,this)">15 <span class="u">分钟</span></button>
+      <button class="tp-btn on" onclick="pickTime(30,this)">30 <span class="u">分钟</span></button>
+      <button class="tp-btn" onclick="pickTime(45,this)">45 <span class="u">分钟</span></button>
+      <button class="tp-btn" onclick="pickTime(60,this)">60 <span class="u">分钟</span></button>
+      <button class="tp-btn" onclick="pickTime(90,this)">90 <span class="u">分钟</span></button>
+      <button class="tp-btn" onclick="pickTime(120,this)">120 <span class="u">分钟</span></button>
+    </div>
+    <div class="custom-row">
+      <input type="number" id="custom-min" min="1" max="999" placeholder="自定义">
+      <span>分钟</span>
+    </div>
+    <input type="text" class="goal-input" id="goal-input" placeholder="本次专注目标（选填，如：读完30页书）" maxlength="50">
+    <button class="start-btn" onclick="startLock()">&#x1f512; 开始专注</button>
+  </div>
+
+  <div class="history">
+    <div class="history-hd">
+      <span>历史记录</span>
+      <button onclick="clearHistory()">清空</button>
+    </div>
+    <div id="hist-list"><div class="history-empty">还没有专注记录<br>开始你的第一次专注挑战吧</div></div>
+  </div>
+</div>
+
+<!-- ===== 锁屏界面 ===== -->
+<div class="lock-screen" id="lock-screen">
+  <div class="lock-icon">&#x1f510;</div>
+  <div class="lock-label">专注中 · 请勿打扰</div>
+  <div class="lock-timer" id="lock-timer">30:00</div>
+  <div class="lock-goal" id="lock-goal"></div>
+  <div class="lock-away" id="lock-away"></div>
+  <div class="lock-progress"><div class="fill" id="lock-progress" style="width:100%"></div></div>
+  <div class="lock-actions">
+    <button class="emg-btn" onclick="showEmergency()">&#x1f6e1;&#xfe0f; 紧急</button>
+    <button class="giveup-btn" onclick="showGiveup()">&#x1f6aa; 放弃</button>
+  </div>
+</div>
+
+<!-- ===== 放弃确认 ===== -->
+<div class="giveup-modal" id="giveup-modal">
+  <div class="giveup-box">
+    <h2>&#x1f914; 确定要放弃吗？</h2>
+    <div class="sub">选择放弃的原因</div>
+    <div class="reason-list">
+      <button class="reason-btn" onclick="giveup('有紧急事情需要处理')">&#x1f6a8; 有紧急事情需要处理</button>
+      <button class="reason-btn" onclick="giveup('身体不舒服')">&#x1f912; 身体不舒服</button>
+      <button class="reason-btn" onclick="giveup('这个app没什么用')">&#x1f4a9; 这个app没什么用</button>
+      <button class="reason-btn" onclick="giveup('就是忍不住想玩手机')">&#x1f62d; 就是忍不住想玩手机</button>
+      <button class="reason-btn" onclick="giveup('其他原因')">&#x1f4ad; 其他原因</button>
+    </div>
+    <button class="keep-going" onclick="closeGiveup()">&#x1f4aa; 继续坚持！</button>
+    <button class="cancel-btn" onclick="closeGiveup()">我再想想</button>
+  </div>
+</div>
+
+<!-- ===== 紧急页面 ===== -->
+<div class="emergency-page" id="emergency-page">
+  <h2>&#x1f6e1;&#xfe0f; 紧急求助</h2>
+  <div class="sub">专注模式下仅提供紧急联系信息</div>
+  <div class="emg-card">
+    <div class="emg-num">110</div>
+    <div class="emg-name">报警电话</div>
+  </div>
+  <div class="emg-card">
+    <div class="emg-num">120</div>
+    <div class="emg-name">急救电话</div>
+  </div>
+  <div class="emg-card">
+    <div class="emg-num">119</div>
+    <div class="emg-name">火警电话</div>
+  </div>
+  <div class="emg-card" id="custom-emg" style="display:none">
+    <div class="emg-num" id="custom-emg-num"></div>
+    <div class="emg-name">紧急联系人</div>
+  </div>
+  <button class="emg-back" onclick="closeEmergency()">&#x2190; 返回专注</button>
+</div>
+
+<!-- ===== 完成庆祝 ===== -->
+<div class="celebrate" id="celebrate">
+  <div class="ce-icon">&#x1f389;</div>
+  <div class="ce-tt">太棒了！</div>
+  <div class="ce-sub" id="ce-msg">你成功完成了专注挑战！</div>
+  <button class="ce-btn" onclick="closeCelebrate()">继续加油</button>
+</div>
+
+<script>
+'use strict';
+
+// ===== 数据 =====
+var selectedMinutes = 30;
+var histories = [];
+var lockTimer = null;
+var lockStartTime = null;
+var lockEndTime = null;
+var remainingSec = 0;
+
+// ===== 初始化 =====
+try { var h = localStorage.getItem('focus-hist'); if(h) histories = JSON.parse(h); } catch(e){}
+renderHist();
+updateStats();
+
+function pickTime(m, btn){
+  selectedMinutes = m;
+  document.querySelectorAll('.tp-btn').forEach(function(b){b.classList.remove('on');});
+  btn.classList.add('on');
+  document.getElementById('custom-min').value = '';
+}
+
+document.getElementById('custom-min').addEventListener('input', function(){
+  var v = parseInt(this.value, 10);
+  if(v && v > 0){
+    selectedMinutes = v;
+    document.querySelectorAll('.tp-btn').forEach(function(b){b.classList.remove('on');});
+  }
+});
+
+// ===== 增强锁屏 =====
+var wakeLock = null;
+var awayCount = 0;
+var awaySeconds = 0;
+var awayHiddenTime = 0;
+var focusActive = false;
+
+function requestWakeLock(){
+  if(!navigator.wakeLock || !navigator.wakeLock.request) return;
+  navigator.wakeLock.request('screen').then(function(wl){
+    wakeLock = wl;
+  }).catch(function(){});
+}
+function releaseWakeLock(){
+  if(!wakeLock) return;
+  try { wakeLock.release(); } catch(e){}
+  wakeLock = null;
+}
+function playAlarm(){
+  try {
+    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    for(var i=0;i<3;i++){
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = 880 + i*110;
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(0.25, ctx.currentTime + i*0.25);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + i*0.25 + 0.3);
+      osc.start(ctx.currentTime + i*0.25);
+      osc.stop(ctx.currentTime + i*0.25 + 0.3);
+    }
+  } catch(e){}
+}
+function showAwayWarning(count, secs){
+  document.getElementById('aw-msg').textContent = '专注期间你已离开 ' + count + ' 次（累计约 ' + secs + ' 秒）\n请回到专注状态！';
+  document.getElementById('away-warn').classList.add('show');
+}
+function closeAwayWarning(){
+  document.getElementById('away-warn').classList.remove('show');
+}
+function updateAwayDisplay(){
+  var el = document.getElementById('lock-away');
+  if(awayCount > 0){
+    el.textContent = '⚠ 已离开 ' + awayCount + ' 次';
+    el.classList.add('show');
+  } else {
+    el.classList.remove('show');
+  }
+}
+
+// ===== 开始专注 =====
+function startLock(){
+  focusActive = true;
+  awayCount = 0;
+  awaySeconds = 0;
+  awayHiddenTime = 0;
+  document.getElementById('lock-away').classList.remove('show');
+  requestWakeLock();
+
+  var goal = document.getElementById('goal-input').value.trim();
+  var now = new Date();
+  lockStartTime = now;
+  remainingSec = selectedMinutes * 60;
+  lockEndTime = new Date(now.getTime() + remainingSec * 1000);
+
+  document.getElementById('lock-screen').classList.add('show');
+  document.getElementById('lock-goal').textContent = goal ? '目标：' + goal : '专注 ' + selectedMinutes + ' 分钟';
+  updateLockDisplay();
+
+  if(lockTimer) clearInterval(lockTimer);
+  lockTimer = setInterval(function(){
+    var diff = lockEndTime - new Date();
+    if(diff <= 0){
+      clearInterval(lockTimer);
+      lockTimer = null;
+      focusActive = false;
+      releaseWakeLock();
+      document.getElementById('lock-screen').classList.remove('show');
+      // 完成
+      var now2 = new Date();
+      var actualSec = Math.round((now2 - lockStartTime) / 1000);
+      addHistory(selectedMinutes, 'done', actualSec);
+      updateStats();
+      showCelebrate(goal);
+      try { navigator.vibrate && navigator.vibrate([200,100,200]); } catch(e){}
+      return;
+    }
+    remainingSec = Math.ceil(diff / 1000);
+    updateLockDisplay();
+  }, 200);
+
+  // 尝试全屏
+  try { if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); } catch(e){}
+}
+
+function updateLockDisplay(){
+  var m = Math.floor(remainingSec / 60);
+  var s = remainingSec % 60;
+  document.getElementById('lock-timer').textContent = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+  var total = selectedMinutes * 60;
+  var pct = Math.max(0, (remainingSec / total) * 100);
+  document.getElementById('lock-progress').style.width = pct + '%';
+}
+
+// ===== 放弃 =====
+function showGiveup(){
+  document.getElementById('giveup-modal').classList.add('show');
+}
+function closeGiveup(){
+  document.getElementById('giveup-modal').classList.remove('show');
+}
+
+function giveup(reason){
+  closeGiveup();
+  focusActive = false;
+  releaseWakeLock();
+  if(lockTimer){ clearInterval(lockTimer); lockTimer = null; }
+  document.getElementById('lock-screen').classList.remove('show');
+
+  var now = new Date();
+  var actualSec = Math.round((now - lockStartTime) / 1000);
+  addHistory(selectedMinutes, 'giveup', actualSec, reason);
+  updateStats();
+
+  // 退出全屏
+  try { if(document.fullscreenElement) document.exitFullscreen(); } catch(e){}
+
+  // 提示
+  var el = document.getElementById('toast-msg');
+  el.textContent = '已记录，「'+reason+'」';
+  el.classList.add('show');
+  setTimeout(function(){el.classList.remove('show');}, 2500);
+}
+
+// ===== 紧急 =====
+function showEmergency(){
+  document.getElementById('lock-screen').classList.remove('show');
+  document.getElementById('emergency-page').classList.add('show');
+}
+function closeEmergency(){
+  document.getElementById('emergency-page').classList.remove('show');
+  document.getElementById('lock-screen').classList.add('show');
+}
+
+// ===== 庆祝 =====
+function showCelebrate(goal){
+  var msg = document.getElementById('ce-msg');
+  msg.textContent = goal ? '已完成目标：' + goal : '你成功坚持了 ' + selectedMinutes + ' 分钟！';
+  document.getElementById('celebrate').classList.add('show');
+}
+function closeCelebrate(){
+  document.getElementById('celebrate').classList.remove('show');
+  try { if(document.fullscreenElement) document.exitFullscreen(); } catch(e){}
+}
+
+// ===== 历史 =====
+function addHistory(minutes, status, actualSec, reason){
+  var now = new Date();
+  var ds = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0');
+  var ts = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+  var actualMin = Math.round(actualSec / 60);
+  histories.unshift({
+    date: ds,
+    time: ts,
+    plan: minutes,
+    actual: actualMin,
+    status: status,
+    reason: reason || ''
+  });
+  if(histories.length > 100) histories.pop();
+  try { localStorage.setItem('focus-hist', JSON.stringify(histories)); } catch(e){}
+  renderHist();
+}
+
+function renderHist(){
+  var el = document.getElementById('hist-list');
+  if(!histories.length){
+    el.innerHTML = '<div class="history-empty">还没有专注记录<br>开始你的第一次专注挑战吧</div>';
+    return;
+  }
+  var list = histories.slice(0, 30);
+  el.innerHTML = list.map(function(h){
+    var s = h.status === 'done'
+      ? '<span class="hi-s">&#x2705; 完成</span>'
+      : '<span class="hi-f">&#x274c; 放弃</span>';
+    var r = h.reason ? '<span style="color:#8b949e;font-size:10px;margin-left:4px">('+h.reason+')</span>' : '';
+    return '<div class="hi-item"><span class="hi-d">'+h.date.slice(5)+'</span><span class="hi-t">'+h.actual+'\'</span>'+s+r+'<span style="color:#484f58;font-size:10px;margin-left:auto">'+h.time+'</span></div>';
+  }).join('');
+}
+
+function clearHistory(){
+  if(!confirm('确定清空所有历史记录？')) return;
+  histories = [];
+  try { localStorage.removeItem('focus-hist'); } catch(e){}
+  renderHist();
+  updateStats();
+}
+
+// ===== 统计 =====
+function updateStats(){
+  var now = new Date();
+  var ds = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0');
+  var todayMins = 0, todayDone = 0, todayGiveup = 0;
+  histories.forEach(function(h){
+    if(h.date === ds){
+      todayMins += h.actual;
+      if(h.status === 'done') todayDone++;
+      else todayGiveup++;
+    }
+  });
+  document.getElementById('today-mins').textContent = todayMins;
+  document.getElementById('today-done').textContent = todayDone;
+  document.getElementById('today-giveup').textContent = todayGiveup;
+}
+
+// ===== 离开检测 =====
+document.addEventListener('visibilitychange', function(){
+  if(!focusActive) return;
+  if(document.hidden){
+    awayHiddenTime = Date.now();
+    awayCount++;
+    updateAwayDisplay();
+    playAlarm();
+  } else {
+    if(awayHiddenTime > 0){
+      awaySeconds += Math.round((Date.now() - awayHiddenTime) / 1000);
+      awayHiddenTime = 0;
+    }
+    if(awayCount > 0 && focusActive){
+      showAwayWarning(awayCount, awaySeconds);
+      requestWakeLock();
+    }
+  }
+});
+window.addEventListener('beforeunload', function(e){
+  if(focusActive){
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+
+// 阻止浏览器返回（在锁屏时）
+window.addEventListener('popstate', function(e){
+  if(document.getElementById('lock-screen').classList.contains('show')){
+    history.pushState(null, '', location.href);
+  }
+});
+history.pushState(null, '', location.href);
+</script>
+<div class="away-warn" id="away-warn">
+  <div class="aw-icon">&#x26a0;&#xfe0f;</div>
+  <div class="aw-tt">离开专注提醒</div>
+  <div class="aw-sub" id="aw-msg">专注期间请勿切换应用或离开屏幕</div>
+  <button class="aw-btn" onclick="closeAwayWarning()">知道了，继续专注</button>
+</div>
+
+<div id="toast-msg" style="position:fixed;bottom:80px;left:50%;transform:translateX(-50%);padding:12px 24px;border-radius:10px;background:#da3633;color:#fff;font-size:14px;font-weight:600;z-index:999999;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:90%"></div>
+<style>
+#toast-msg.show{opacity:1}
+</style>
+</body>
+</html>
